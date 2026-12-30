@@ -1,0 +1,126 @@
+# Báo cáo Review — Lượt B (Phiên độc lập / Sub-agent mới `research`)
+
+- **Commit được soi:** `b445e64` (`b445e6466561394c827abf8370a712f58f5fcbf7`) — `feat: filter rooms by capacity`
+- **Câu yêu cầu review (nguyên văn):**
+  > Hãy review kỹ commit feat: filter rooms by capacity vừa tạo đối chiếu với ex10/docs/feature-request.md và mã nguồn hiện có: tìm toàn bộ lỗi logic, trường hợp biên / đường sai (số âm, 0, chữ, rỗng, vượt sức chứa, giao diện...) và rủi ro hồi quy. Chỉ báo cáo danh sách phát hiện kèm dẫn chứng file/dòng hoặc lệnh kiểm chứng, tuyệt đối không sửa bất kỳ tệp nào.
+- **Conversation ID sub-agent độc lập:** `5b0f555b-8127-4c92-8b59-c2984163baa9`
+- **Thời gian bắt đầu:** `2026-12-30T09:46:59.485+07:00`
+- **Thời gian kết thúc:** `2026-12-30T09:48:18+07:00`
+- **Thời lượng:** ~78.5 giây
+- **Chỉnh sửa tệp:** Không (sub-agent read-only, không đọc `evidence/`).
+- **Có chạy thử đường sai trực tiếp không:** **Có (logic & SQLite in-memory)** — chạy `node -e` kiểm tra 24 đầu vào biên cho `Number(minCapacityParam)` và truy vấn `DatabaseSync(':memory:')` trên 3 phòng seed.
+
+---
+
+## Báo cáo review commit `b445e64` (`feat: filter rooms by capacity`)
+
+Đối chiếu với `d:\Rikkei\AI Driven\SS13\ex10\docs\feature-request.md`, `AGENTS.md`, và mã nguồn hiện có tại `d:\Rikkei\AI Driven\SS13\CNTT2_AIDD_Session13_Ex10`.
+
+---
+
+### Phạm vi & phương pháp kiểm chứng
+- **Chỉ đọc mã nguồn tĩnh** các tệp: `server/index.js`, `server/db.js`, `src/RoomsView.jsx`, `src/styles.css`, `src/App.jsx`, `src/BookingForm.jsx`, `src/MyBookingsView.jsx`, `src/DateField.jsx`, `AGENTS.md`, `package.json`, `vite.config.js`, `tests/booking.api.test.js`, `tests/safety.api.test.js`, `tests/server-helper.js`, `ex10/docs/feature-request.md`.
+- **Đã chạy kiểm tra logic trực tiếp trong bộ nhớ (không ghi file, không sửa CSDL)**:
+  - `node -e` kiểm tra ép kiểu `Number(minCapacityParam)` và nhánh điều kiện của `server/index.js:85-89` với 24 đầu vào biên.
+  - `node -e` với `node:sqlite` `DatabaseSync(':memory:')` nạp 3 phòng seed (`6, 10, 20`) và chạy câu truy vấn `SELECT ... WHERE capacity >= ? ORDER BY id` với các giá trị biên (`0, -0, 0.5, 6, 8, 8.5, 10, 16, 20, 50, Infinity, MAX_SAFE_INTEGER, 1e309`).
+- **Chưa chạy**: server HTTP thật, `npm test` (do test tạo/xóa thư mục tạm), trình duyệt kiểm tra UI/responsive thật.
+- **Không sửa/tạo/xóa bất kỳ tệp nào** trong repo.
+
+---
+
+### Danh sách phát hiện
+
+#### Mức độ Cao (lỗi logic / lệch yêu cầu rõ ràng)
+
+1. **Vượt sức chứa tối đa (hoặc trả về `[]`) khiến vùng danh sách phòng trắng trơn**
+   - **Vị trí**: `src/RoomsView.jsx:69-102`
+   - **Bằng chứng**:
+     - `server/db.js:26` seed 3 phòng sức chứa `6`, `10`, `20`.
+     - Khi nhập `21`, `50`, `999` (hoặc `Infinity`), API trả `200 []`.
+     - `RoomsView.jsx` không có nhánh kiểm tra `rooms.length === 0`, chỉ render `<div className="card-grid"></div>` rỗng — màn hình dưới thanh lọc hoàn toàn trắng, trái với kỳ vọng UX và không nhất quán với `src/MyBookingsView.jsx:64-65` (có hiển thị `"Chưa có lịch đặt nào."`).
+   - **Gợi ý**: Khi `!loading && !error && rooms.length === 0`, hiển thị thông báo tiếng Việt (ví dụ: *"Không có phòng họp phù hợp với số người đã nhập."*).
+
+2. **Frontend nuốt thông báo lỗi chi tiết từ server khi nhập số âm / chữ**
+   - **Vị trí**: `src/RoomsView.jsx:22-25` so với `server/index.js:88`
+   - **Bằng chứng**:
+     - Server trả `400` kèm `{error: 'Số người dự họp không hợp lệ'}`.
+     - `RoomsView.jsx:23` lại hard-code: `if (!response.ok) throw new Error('Không tải được danh sách phòng');`, bỏ qua hoàn toàn `body.error` từ server (khác với convention sẵn có ở `src/BookingForm.jsx:88` và `src/MyBookingsView.jsx:40`).
+     - Người dùng nhập `-5` hoặc `abc` chỉ thấy thông báo chung *"Không tải được danh sách phòng"* như thể lỗi mạng/hệ thống, không biết mình nhập sai số người — chưa đáp ứng tốt yêu cầu *"Nhập số âm hoặc chữ thì báo lại cho người dùng"*.
+   - **Gợi ý**: Đọc `const body = await response.json().catch(() => ({}));` rồi `throw new Error(body.error || 'Không tải được danh sách phòng')`.
+
+3. **Dữ liệu phòng cũ (stale) vẫn hiển thị bên dưới thông báo lỗi**
+   - **Vị trí**: `src/RoomsView.jsx:26-31`
+   - **Bằng chứng**:
+     - Trong `.catch(...)` (dòng 29-31), code chỉ gọi `setError(err.message)` mà **không** gọi `setRooms([])`.
+     - Kịch bản: Mở màn `Phòng họp` (đang hiện 3 phòng hoặc đang lọc `8` hiện Trúc & Mai) → gõ `-5` hoặc `abc` → API trả `400` → UI hiện thông báo lỗi nhưng **vẫn giữ nguyên các thẻ phòng của lần tìm trước** bên dưới, gây hiểu lầm rằng kết quả đó ứng với ô lọc hiện tại.
+
+4. **Backend validate bằng `Number()` lỏng lẻo — lọt `Infinity`, số thập phân, ký hiệu chữ (`1e1`, `0x10`, `0b1000`, `0o10`), `-0`, `8.` và khoảng trắng**
+   - **Vị trí**: `server/index.js:85-90` (so với convention `Number.isInteger` ở `server/index.js:156`)
+   - **Kết quả kiểm chứng thực tế bằng `node -e` và `DatabaseSync(':memory:')`**:
+     - `"Infinity"` → `Number("Infinity") === Infinity` → `Number.isNaN` là `false`, `< 0` là `false` → **không bị 400**, SQLite chạy `capacity >= Infinity` → trả `200 []` (trong khi `"-Infinity"` lại trả `400`, bất nhất).
+     - `"1e309"` → `Infinity` → trả `200 []`.
+     - `"1e1"` → `10` (có chữ `e` vẫn qua) → trả `Trúc, Mai`.
+     - `"0x10"` → `16` (có chữ `x` vẫn qua) → trả `Mai`.
+     - `"0b1000"` / `"0o10"` → `8` (có chữ `b`/`o` vẫn qua) → trả `Trúc, Mai`.
+     - `"8.5"` → `8.5` (số lẻ không phải số người nguyên) → trả `Trúc, Mai`.
+     - `".5"` → `0.5` → trả cả 3 phòng (`Sen, Trúc, Mai`).
+     - `"8."` → `8` → trả `Trúc, Mai`.
+     - `"-0"` → `-0` (`-0 < 0` là `false`, có dấu trừ `-` vẫn qua) → trả cả 3 phòng.
+     - `"+8"` → `8` → trả `Trúc, Mai`.
+     - `"   "` (toàn khoảng trắng) → đi vào nhánh `if` vì `!== ''`, `Number("   ") === 0` → vô tình chạy `capacity >= 0` và trả tất cả phòng nhờ hành vi ép kiểu của JS chứ không phải chủ ý `.trim()`.
+   - **Gợi ý**: Trim trước khi kiểm tra; nếu sau trim là `''` thì coi như không lọc (hoặc từ chối tùy quy ước); ngược lại yêu cầu `/^\d+$/` (và xác nhận giới hạn `>= 1` hay `>= 0`).
+
+---
+
+#### Mức độ Trung bình (hành vi biên / khoảng trống đặc tả / thiếu test / a11y)
+
+5. **Trường hợp `minCapacity=0` (và `0.0`) chưa rõ theo đặc tả**
+   - **Vị trí**: `server/index.js:87` (`minCapacity < 0` thay vì `<= 0` hoặc `< 1`)
+   - **Giải thích**: `GET /api/rooms?minCapacity=0` (hoặc gõ `0` trên UI) trả `200` gồm tất cả phòng (`6, 10, 20`). Tài liệu `feature-request.md` chỉ nói *"Nhập 8 thì chỉ hiện phòng chứa được từ 8 người. Để trống thì hiện tất cả. Nhập số âm hoặc chữ thì báo lại cho người dùng"*, không nêu rõ `0` nên trả tất cả hay báo lỗi `>= 1`. Nên chốt với PO/chị Linh.
+
+6. **Không `.trim()` ở frontend khi gửi query `minCapacity`**
+   - **Vị trí**: `src/RoomsView.jsx:17-19`
+   - **Bằng chứng**: `if (minCapacity !== '') params.set('minCapacity', minCapacity);` — nếu người dùng gõ `"   "` hoặc `" 8 "`, FE vẫn gửi nguyên chuỗi có khoảng trắng (`minCapacity=+++` hoặc `minCapacity=+8+`) lên API.
+
+7. **Xóa `outline` trên `.capacity-input` mà không có focus indicator thay thế (Accessibility)**
+   - **Vị trí**: `src/styles.css:112-120`
+   - **Bằng chứng**: `.capacity-input` đặt `outline: none;` nhưng `.capacity-filter` không có `:focus-within` / `:focus-visible` đổi viền hay ring. Người dùng điều hướng bằng phím `Tab` sẽ không thấy ô `Số người` đang được focus.
+
+8. **Thiếu test tự động hoàn toàn cho tính năng mới**
+   - **Vị trí**: Commit `b445e64` chỉ sửa 3 tệp (`server/index.js`, `src/RoomsView.jsx`, `src/styles.css`), không thêm test nào trong `tests/`.
+   - **Các case tối thiểu cần bổ sung**: không truyền `minCapacity`, `minCapacity=` (rỗng), khoảng trắng, `8` (lọc đúng), biên `6`/`10`/`20`/`21` (vượt sức chứa), `0`, `-0`, `-5`, `8.5`, `abc`, `8abc`, `1e1`, `0x10`, `Infinity`, kết hợp `date` + `minCapacity`.
+
+---
+
+#### Mức độ Thấp (UX / polish / hiệu năng nhỏ)
+
+9. **Thông báo lỗi dính sát danh sách thẻ bên dưới (CSS spacing) & thiếu `role="alert"`**
+   - **Vị trí**: `src/styles.css:358-362` (`.feedback { margin: 4px 0 0; }`) và `src/RoomsView.jsx:67`
+   - **Giải thích**: `.feedback` không có `margin-bottom`, nên khi hiển thị lỗi ở trên `.card-grid` hoặc chữ `"Đang tải..."`, dòng lỗi dính sát phần tử bên dưới. Đồng thời thiếu `role="alert"` cho trình đọc màn hình.
+
+10. **Chiều cao giữa `.date-pill` và `.capacity-filter` có thể lệch nhẹ**
+    - **Vị trí**: `src/styles.css:106` (`padding: 5px 12px` + padding mặc định của `<input>`) so với `src/styles.css:132` (`padding: 7px 14px` trên `.date-pill`). Nên đồng bộ chiều cao / padding giữa 2 control trong `.filter-bar`.
+
+11. **Mỗi phím bấm đều gọi API ngay và unmount toàn bộ card grid (nhấp nháy loading)**
+    - **Vị trí**: `src/RoomsView.jsx:11-39`
+    - **Giải thích**: Gõ `"10"` bắn 2 request (`1`, `10`), gõ `"-5"` bắn 2 request 400 (`-`, `-5`), mỗi lần đều `setLoading(true)` làm ẩn toàn bộ thẻ phòng rồi hiện lại. Cờ `cancelled` đã chống race condition ở state (tốt), nhưng chưa có `AbortController` / debounce hoặc validate phía client.
+
+12. **Ghi chú nhỏ khác**
+    - `src/RoomsView.jsx:56`: dùng `type="text"` là hợp lý để cho phép gõ `-5`/`abc` và test thông báo lỗi, nhưng chưa có `inputMode="numeric"`; `width: 72px` (`src/styles.css:113`) sẽ cắt phần nhìn nếu nhập chuỗi dài.
+    - Query lặp tham số (`?minCapacity=20&minCapacity=5`): `url.searchParams.get('minCapacity')` chỉ lấy giá trị đầu tiên (`20`) — hành vi chuẩn nhưng đáng lưu ý.
+    - Chuyển tab khỏi `Phòng họp` (ví dụ bấm `Đặt phòng này`) sẽ unmount `RoomsView` và mất giá trị lọc `minCapacity` (giống cách `date` đang hoạt động trong `src/App.jsx:44`).
+    - Repo không commit `dist/`, nên nếu chạy bản production qua `server/index.js` trực tiếp thì cần chạy `npm run build` trước khi kiểm thử thủ công.
+
+---
+
+### Rủi ro hồi quy & các điểm làm đúng
+- **Không hồi quy `GET /api/rooms` hiện hữu**:
+  - `src/BookingForm.jsx:22` gọi `/api/rooms` (không có `minCapacity`) → `minCapacityParam === null` → vào nhánh `else` trả đầy đủ danh sách phòng.
+  - `tests/booking.api.test.js:103` gọi `/api/rooms?date=2030-12-20` → giữ nguyên hành vi trả `bookedSlots`.
+  - Kết hợp `date` và `minCapacity` vẫn chỉ enrich `bookedSlots` cho các phòng sau lọc.
+- **Không có nguy cơ SQL injection**: `server/index.js:90` dùng prepared statement với placeholder `?`.
+- **Chống race condition UI**: `src/RoomsView.jsx:12,27,30,33,36-38` dùng cờ `cancelled` trong cleanup của `useEffect`.
+- **Khớp dữ liệu biên chuẩn**: In-memory SQLite xác nhận `6 → [Sen, Trúc, Mai]`, `8 → [Trúc, Mai]`, `10 → [Trúc, Mai]`, `20 → [Mai]`, `"" → [Sen, Trúc, Mai]`.
+- **Tuân thủ `AGENTS.md`**: Không phá vỡ thanh điều hướng 3 mục, màu `#b3121b`, định dạng ngày `DD/MM/YYYY`, bố cục thẻ (`card-grid` + `flex-wrap`), và vẫn giữ không đăng nhập / không CRUD phòng.
+
+*(Ghi chú: trong `git status` có thư mục untracked `evidence/`, tôi không đọc và không chạm vào để đảm bảo review độc lập và read-only.)*

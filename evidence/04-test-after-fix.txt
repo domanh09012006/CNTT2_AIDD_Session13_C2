@@ -1,0 +1,46 @@
+▶ Booking API
+  ✔ creates a single booking and reflects it in bookings and room availability (20.1379ms)
+  ✔ rejects invalid booking payloads with 400 (18.2093ms)
+  ✔ rejects overlapping bookings in the same room but allows adjacent slots and other rooms (41.4943ms)
+  ✔ handles weekly recurring bookings, validation, and partial conflicts (47.1488ms)
+  ✔ cancels a booking by status and frees the slot for re-booking (41.1051ms)
+  ✔ cancels following occurrences in a weekly series (27.8499ms)
+  ✔ returns 404 when cancelling a non-existent booking (3.9933ms)
+  ✔ (1) allows cancelling a booking that starts in the future (24.1005ms)
+  ✔ (2) rejects cancelling a booking that has already started or passed with 409 and Vietnamese message, keeping status booked (22.364ms)
+  ✔ (3) cancelling following occurrences only cancels unstarted occurrences (14.102ms)
+  ✔ returns 404 when rescheduling a non-existent booking (1.5976ms)
+  ✔ rejects invalid time ranges when rescheduling with 400 (11.8681ms)
+  ✔ rejects rescheduling a cancelled booking with 409 and keeps original times (15.1075ms)
+  ✔ rejects rescheduling a past or ongoing booking with 409 and keeps original times (16.7022ms)
+✔ Booking API (523.826ms)
+▶ date helpers
+  ✔ formatDateVN converts YYYY-MM-DD to DD/MM/YYYY (2.1324ms)
+  ✔ formatDateVN handles empty or non-ISO values gracefully (0.1396ms)
+  ✔ addDaysISO adds days across month and year boundaries (2.1548ms)
+  ✔ generateWeeklyDates returns weekly ISO dates for the given week count (0.6711ms)
+  ✔ isBookingNotStarted checks future date and same-day start time (0.1312ms)
+  ✔ isValidTimeRange validates HH:MM format and endTime > startTime (0.146ms)
+  ✔ reads the current time as Vietnam time on any machine (0.1471ms)
+✔ date helpers (6.6492ms)
+▶ Rooms capacity filter API
+  ✔ returns all rooms when minCapacity is omitted, empty, or whitespace only (15.2164ms)
+  ✔ filters rooms by valid positive integer capacity including trimming and date combination (26.221ms)
+  ✔ rejects negative, zero, decimal, text, scientific, hex, binary, octal, Infinity, and unsafe integers with 400 (52.5253ms)
+✔ Rooms capacity filter API (337.924ms)
+▶ Booking API safety
+  ✔ answers 400 and stays alive on broken JSON (31.1339ms)
+  ✔ rejects a title made of spaces only (6.3134ms)
+  ✔ rejects a date that does not exist (10.8509ms)
+  ✔ rejects a room that does not exist (5.7906ms)
+  ✔ moves a booking to a free time (32.8996ms)
+  ✔ refuses to move a booking onto another one (31.3266ms)
+✔ Booking API safety (363.1018ms)
+ℹ tests 30
+ℹ suites 4
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 627.6301

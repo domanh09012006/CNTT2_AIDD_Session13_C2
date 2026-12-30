@@ -81,11 +81,12 @@ createServer(async (request, response) => {
   if (request.method === 'GET' && url.pathname === '/api/rooms') {
     const date = url.searchParams.get('date');
     const minCapacityParam = url.searchParams.get('minCapacity');
+    const trimmedCapacity = minCapacityParam === null ? '' : minCapacityParam.trim();
     let rooms;
-    if (minCapacityParam !== null && minCapacityParam !== '') {
-      const minCapacity = Number(minCapacityParam);
-      if (Number.isNaN(minCapacity) || minCapacity < 0) {
-        return send(response, 400, {error: 'Số người dự họp không hợp lệ'});
+    if (trimmedCapacity !== '') {
+      const minCapacity = Number(trimmedCapacity);
+      if (!/^\d+$/.test(trimmedCapacity) || !Number.isSafeInteger(minCapacity) || minCapacity < 1) {
+        return send(response, 400, {error: 'Số người dự họp phải là số nguyên dương lớn hơn 0'});
       }
       rooms = db.prepare('SELECT * FROM rooms WHERE capacity >= ? ORDER BY id').all(minCapacity);
     } else {

@@ -1,0 +1,26 @@
+=== Kiem chung thuc te GET /api/rooms tai commit b445e64 ===
+
+(no param)                       -> HTTP 200 | Phòng Sen(6), Phòng Trúc(10), Phòng Mai(20)
+minCapacity=                     -> HTTP 200 | Phòng Sen(6), Phòng Trúc(10), Phòng Mai(20)
+minCapacity=8                    -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=8&date=2027-03-15    -> HTTP 200 | Phòng Trúc(10) slots=[{"startTime":"13:30","endTime":"14:30"}], Phòng Mai(20) slots=[]
+minCapacity=20                   -> HTTP 200 | Phòng Mai(20)
+minCapacity=25                   -> HTTP 200 | []
+minCapacity=0                    -> HTTP 200 | Phòng Sen(6), Phòng Trúc(10), Phòng Mai(20)
+minCapacity=-0                   -> HTTP 200 | Phòng Sen(6), Phòng Trúc(10), Phòng Mai(20)
+minCapacity=-2                   -> HTTP 400 | {"error":"Số người dự họp không hợp lệ"}
+minCapacity=abc                  -> HTTP 400 | {"error":"Số người dự họp không hợp lệ"}
+minCapacity=%20%20%20            -> HTTP 200 | Phòng Sen(6), Phòng Trúc(10), Phòng Mai(20)
+minCapacity=8.5                  -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=.5                   -> HTTP 200 | Phòng Sen(6), Phòng Trúc(10), Phòng Mai(20)
+minCapacity=8.                   -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=+8                   -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=1e1                  -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=1e2                  -> HTTP 200 | []
+minCapacity=1e309                -> HTTP 200 | []
+minCapacity=0x10                 -> HTTP 200 | Phòng Mai(20)
+minCapacity=0b1000               -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=0o10                 -> HTTP 200 | Phòng Trúc(10), Phòng Mai(20)
+minCapacity=Infinity             -> HTTP 200 | []
+minCapacity=-Infinity            -> HTTP 400 | {"error":"Số người dự họp không hợp lệ"}
+minCapacity=8abc                 -> HTTP 400 | {"error":"Số người dự họp không hợp lệ"}

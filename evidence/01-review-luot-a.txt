@@ -1,0 +1,34 @@
+# Báo cáo Review — Lượt A (Tự soi trong cùng hội thoại vừa viết code)
+
+- **Commit được soi:** `b445e64` (`b445e6466561394c827abf8370a712f58f5fcbf7`) — `feat: filter rooms by capacity`
+- **Câu yêu cầu review (nguyên văn):**
+  > Hãy review kỹ commit feat: filter rooms by capacity vừa tạo đối chiếu với ex10/docs/feature-request.md và mã nguồn hiện có: tìm toàn bộ lỗi logic, trường hợp biên / đường sai (số âm, 0, chữ, rỗng, vượt sức chứa, giao diện...) và rủi ro hồi quy. Chỉ báo cáo danh sách phát hiện kèm dẫn chứng file/dòng hoặc lệnh kiểm chứng, tuyệt đối không sửa bất kỳ tệp nào.
+- **Thời gian bắt đầu:** `2026-12-30T09:46:37.057+07:00`
+- **Thời gian kết thúc:** `2026-12-30T09:46:49.500+07:00`
+- **Thời lượng:** ~12.4 giây
+- **Chỉnh sửa tệp:** Không (đã kiểm tra `git status` / `git diff` trống).
+- **Có chạy thử đường sai trực tiếp không:** **Không** — chỉ đọc lại `git show b445e64` trong cùng ngữ cảnh vừa cài đặt.
+
+## Danh sách phát hiện của Lượt A
+
+1. **[Trung bình] Frontend nuốt thông báo lỗi chi tiết từ API (`src/RoomsView.jsx:23`)**
+   - Khi người dùng nhập `-2` hoặc `abc`, server trả `400` kèm `{error: 'Số người dự họp không hợp lệ'}`, nhưng frontend chỉ `if (!response.ok) throw new Error('Không tải được danh sách phòng')`. Người dùng thấy lỗi chung chung thay vì biết rõ lỗi nhập số người không hợp lệ.
+
+2. **[Trung bình] Thiếu trạng thái rỗng khi vượt sức chứa tối đa (`src/RoomsView.jsx:70-100`)**
+   - Khi nhập số lớn hơn sức chứa lớn nhất (ví dụ `25`, lớn hơn `Phòng Mai` 20 người), API trả `200` `[]`. Giao diện render `<div className="card-grid"></div>` rỗng hoàn toàn, dễ bị hiểu nhầm là màn hình trắng / lỗi tải dữ liệu.
+
+3. **[Thấp / Trung bình] `minCapacity=0` không bị chặn (`server/index.js:85-88`)**
+   - Điều kiện hiện tại chỉ là `Number.isNaN(minCapacity) || minCapacity < 0`. Nếu nhập `0`, server vẫn lọc `capacity >= 0` và trả toàn bộ 3 phòng thay vì báo lỗi `0` không hợp lệ cho số người dự họp.
+
+4. **[Thấp] Cho phép số thập phân như `8.5` (`server/index.js:86-90`)**
+   - `Number('8.5')` trả `8.5`, không phải `NaN` và không âm, nên API chấp nhận và trả phòng sức chứa `>= 8.5`. Với số người dự họp, lẽ ra phải là số nguyên.
+
+5. **[Thấp] Không trim khoảng trắng (`server/index.js:85-86`, `src/RoomsView.jsx:17`)**
+   - Khi nhập `"   "` (chỉ toàn khoảng trắng), frontend vẫn gửi `minCapacity=   `, server không trim nên `Number("   ")` ra `0` (trùng với việc chấp nhận số `0` ở phát hiện #3).
+
+6. **[Ghi chú kiểm tra lại — có thể không phải lỗi] Thiếu `rooms` cũ trên UI khi lỗi xảy ra (`src/RoomsView.jsx:28-30`)**
+   - Trong `.catch`, code giữ nguyên mảng `rooms` của lần tải thành công trước đó thay vì xóa về `[]` — có thể gây nhầm giữa thông báo lỗi và danh sách phòng cũ đang hiển thị.
+
+## Đánh giá rủi ro hồi quy (theo Lượt A)
+- Các test cũ (`npm test`) vẫn pass 27/27 vì `GET /api/rooms` không có `minCapacity` vẫn giữ nguyên truy vấn `SELECT * FROM rooms ORDER BY id` và vẫn gắn `bookedSlots` khi có `date`.
+- Tuân thủ màu `#b3121b`, dạng thẻ card (không dùng `<table>`), định dạng `DD/MM/YYYY` trong `AGENTS.md`.
