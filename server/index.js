@@ -80,7 +80,17 @@ createServer(async (request, response) => {
   }
   if (request.method === 'GET' && url.pathname === '/api/rooms') {
     const date = url.searchParams.get('date');
-    const rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();
+    const minCapacityParam = url.searchParams.get('minCapacity');
+    let rooms;
+    if (minCapacityParam !== null && minCapacityParam !== '') {
+      const minCapacity = Number(minCapacityParam);
+      if (Number.isNaN(minCapacity) || minCapacity < 0) {
+        return send(response, 400, {error: 'Số người dự họp không hợp lệ'});
+      }
+      rooms = db.prepare('SELECT * FROM rooms WHERE capacity >= ? ORDER BY id').all(minCapacity);
+    } else {
+      rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();
+    }
     if (!date) return send(response, 200, rooms);
 
     const slotStmt = db.prepare(

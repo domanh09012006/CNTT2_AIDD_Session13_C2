@@ -3,6 +3,7 @@ import DateField from './DateField.jsx';
 
 export default function RoomsView({onBookRoom}) {
   const [date, setDate] = useState('2027-03-15');
+  const [minCapacity, setMinCapacity] = useState('');
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -12,7 +13,12 @@ export default function RoomsView({onBookRoom}) {
     setLoading(true);
     setError('');
 
-    fetch(`/api/rooms?date=${encodeURIComponent(date)}`)
+    const params = new URLSearchParams({date});
+    if (minCapacity !== '') {
+      params.set('minCapacity', minCapacity);
+    }
+
+    fetch(`/api/rooms?${params.toString()}`)
       .then((response) => {
         if (!response.ok) throw new Error('Không tải được danh sách phòng');
         return response.json();
@@ -30,7 +36,7 @@ export default function RoomsView({onBookRoom}) {
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, minCapacity]);
 
   return (
     <section className="page-section">
@@ -44,6 +50,17 @@ export default function RoomsView({onBookRoom}) {
           className="date-pill"
           ariaLabel="Lọc theo ngày"
         />
+        <label className="capacity-filter">
+          <span>Số người:</span>
+          <input
+            type="text"
+            className="capacity-input"
+            placeholder="VD: 8"
+            aria-label="Lọc theo số người dự họp"
+            value={minCapacity}
+            onChange={(event) => setMinCapacity(event.target.value)}
+          />
+        </label>
       </div>
 
       {error && <p className="feedback error">{error}</p>}
